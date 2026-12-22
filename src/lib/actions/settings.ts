@@ -3,7 +3,7 @@
 import { db } from "@/db";
 import { siteSettings } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { revalidateSite } from "@/lib/utils/revalidate";
 import { checkAdminAuth } from "@/lib/auth/admin";
 
 export async function updateProfileSettingsAction(profileData: any) {
@@ -23,7 +23,8 @@ export async function updateProfileSettingsAction(profileData: any) {
       await db
         .update(siteSettings)
         .set({
-          value: profileData,
+          // Keep the fields that are edited elsewhere
+          value: { ...(existing[0].value as object), ...profileData },
           updatedAt: new Date(),
         })
         .where(eq(siteSettings.key, "profile"));
@@ -34,10 +35,7 @@ export async function updateProfileSettingsAction(profileData: any) {
       });
     }
 
-    revalidatePath("/");
-    revalidatePath("/about");
-    revalidatePath("/contact");
-    revalidatePath("/admin/settings");
+    revalidateSite();
 
     return { success: true };
   } catch (error: any) {

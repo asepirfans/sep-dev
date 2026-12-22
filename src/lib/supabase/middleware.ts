@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { ADMIN_COOKIE_NAME } from "@/lib/auth/admin";
+import { ADMIN_COOKIE_NAME, isAdminEmail, verifySessionToken } from "@/lib/auth/session";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -10,9 +10,9 @@ export async function updateSession(request: NextRequest) {
   const isAuthRoute = request.nextUrl.pathname.startsWith("/admin/login");
   const isAdminRoute = request.nextUrl.pathname.startsWith("/admin") && !isAuthRoute;
 
-  // 1. Check custom admin session cookie first
+  // 1. Signed admin session cookie
   const adminCookie = request.cookies.get(ADMIN_COOKIE_NAME)?.value;
-  let isUserAuthenticated = adminCookie === "authenticated";
+  let isUserAuthenticated = await verifySessionToken(adminCookie);
 
   // 2. Check Supabase auth if configured and not yet authenticated
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -45,7 +45,7 @@ export async function updateSession(request: NextRequest) {
         data: { user },
       } = await supabase.auth.getUser();
 
-      if (user) {
+      if (isAdminEmail(user?.email)) {
         isUserAuthenticated = true;
       }
     } catch (err) {

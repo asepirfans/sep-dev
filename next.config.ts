@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Photo and CV uploads; the admin keeps each file under 4 MB (MAX_UPLOAD_BYTES)
+    serverActions: { bodySizeLimit: "4.4mb" },
+  },
   images: {
     remotePatterns: [
       {
@@ -19,7 +23,9 @@ const nextConfig: NextConfig = {
     ],
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 86400, // 24 hours
-    deviceSizes: [640, 750, 828, 1080, 1200],
+    deviceSizes: [640, 828, 1200, 1600, 1920, 2560],
+    // Screenshots with small text turn mushy at the default of 75
+    qualities: [90],
     imageSizes: [16, 32, 48, 64, 96, 128, 256],
   },
   async headers() {
@@ -35,15 +41,6 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/(.*)\\.(jpg|jpeg|png|webp|avif|gif|svg|ico|woff2|woff|ttf)",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
-          },
-        ],
-      },
-      {
-        source: "/_next/static/(.*)",
         headers: [
           {
             key: "Cache-Control",

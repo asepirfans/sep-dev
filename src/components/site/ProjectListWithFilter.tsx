@@ -1,67 +1,77 @@
 "use client";
 
-import React, { useState } from "react";
-import { ProjectCard } from "@/components/site/ProjectCard";
-
-interface ProjectItem {
-  id: string;
-  title: string;
-  slug: string;
-  excerpt: string;
-  category: string;
-  role?: string | null;
-  year?: number | null;
-  featured?: boolean;
-  coverImageUrl?: string | null;
-  technologies?: { id: string; name: string; slug: string }[];
-}
+import Link from "next/link";
+import { useState } from "react";
+import { CoverImage } from "@/components/site/CoverImage";
+import type { ProjectSummary } from "@/components/site/ProjectCard";
+import { ScrollMotion } from "@/components/site/ScrollMotion";
+import { categoryLabel, firstPoint, splitTitle } from "@/lib/utils/site";
 
 interface ProjectListWithFilterProps {
-  initialProjects: ProjectItem[];
+  initialProjects: ProjectSummary[];
 }
 
-export const PROJECT_CATEGORIES = ["All", "IOT", "PLC", "WEB", "AI"] as const;
-
+/** Every project is a full-screen scene whose photo opens up while scrolling. */
 export function ProjectListWithFilter({ initialProjects }: ProjectListWithFilterProps) {
-  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [selected, setSelected] = useState("All");
 
-  const filteredProjects =
-    selectedCategory === "All"
+  const labels = ["All", ...new Set(initialProjects.map((p) => categoryLabel(p.category)))];
+  const visible =
+    selected === "All"
       ? initialProjects
-      : initialProjects.filter(
-        (p) => p.category.toUpperCase() === selectedCategory.toUpperCase()
-      );
+      : initialProjects.filter((p) => categoryLabel(p.category) === selected);
+
+  if (initialProjects.length === 0) {
+    return <p className="wrap pb-20 text-lg">No projects published yet.</p>;
+  }
 
   return (
     <div>
-      {/* Category Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2 mb-8 pb-4 border-b border-[#232936]">
-        {PROJECT_CATEGORIES.map((cat) => (
+      <div role="group" aria-label="Filter projects" className="wrap flex flex-wrap gap-2 pb-12">
+        {labels.map((label) => (
           <button
-            key={cat}
-            onClick={() => setSelectedCategory(cat)}
-            className={`px-4 py-1.5 rounded-md text-xs font-mono font-semibold transition-colors ${selectedCategory === cat
-                ? "bg-[#f59e0b] text-black shadow-sm"
-                : "bg-[#171b24] text-[#8b9bb4] hover:text-[#f0f3f6] hover:bg-[#202634] border border-[#232936]"
-              }`}
+            key={label}
+            type="button"
+            aria-pressed={selected === label}
+            onClick={() => setSelected(label)}
+            className={`min-h-11 cursor-pointer rounded-full border px-5 font-semibold transition-colors ${
+              selected === label ? "border-white bg-white text-ink" : "border-white/40 hover:border-white"
+            }`}
           >
-            {cat}
+            {label}
           </button>
         ))}
       </div>
 
-      {/* Project Grid */}
-      {filteredProjects.length === 0 ? (
-        <div className="p-12 text-center bg-[#13161c] border border-[#232936] rounded-lg text-[#8b9bb4]">
-          <p className="text-sm font-mono">No projects found in "{selectedCategory}" category.</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {filteredProjects.map((project) => (
-            <ProjectCard key={project.id} project={project} />
-          ))}
-        </div>
-      )}
+      <ScrollMotion>
+        <ul>
+          {visible.map((project) => {
+            const { title, subtitle } = splitTitle(project.title);
+            const result = firstPoint(project.performance);
+            return (
+              <li key={project.id} data-motion className="scene">
+                <Link href={`/projects/${project.slug}`} className="scene-frame group">
+                  <span className="scene-photo">
+                    <CoverImage src={project.coverImageUrl} alt="" sizes="max(100vw, 190vh)" className="scene-image object-cover" />
+                  </span>
+                  <span className="scene-text wrap">
+                    <span className="block text-lg">
+                      {[categoryLabel(project.category), project.year].filter(Boolean).join(", ")}
+                    </span>
+                    <h2 className="mt-3 max-w-[16ch] text-[clamp(2.5rem,6.6vw,7.5rem)] decoration-[0.05em] underline-offset-[0.12em] group-hover:underline">
+                      {title}
+                    </h2>
+                    <span className="mt-5 flex flex-col gap-x-12 gap-y-2 text-lg leading-snug sm:flex-row sm:text-xl">
+                      {subtitle && <span>{subtitle}</span>}
+                      {result && <span className="max-w-[40ch] font-semibold">{result}</span>}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </ScrollMotion>
     </div>
   );
 }

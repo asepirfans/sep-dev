@@ -1,36 +1,32 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { ADMIN_COOKIE_NAME, isAdminEmail, verifySessionToken } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
-export const ADMIN_COOKIE_NAME = "admin_session";
-
-export async function checkAdminAuth() {
+export async function checkAdminAuth(): Promise<{ isAuthenticated: boolean }> {
   const cookieStore = await cookies();
-  const customSession = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
 
-  // 1. Check custom admin session token/cookie
-  if (customSession === "authenticated") {
-    return { isAuthenticated: true, user: { email: "asepirfans.9c@gmail.com" } };
+  // 1. Signed session cookie from the password login
+  if (await verifySessionToken(cookieStore.get(ADMIN_COOKIE_NAME)?.value)) {
+    return { isAuthenticated: true };
   }
 
-  // 2. Check Supabase Auth session if configured
+  // 2. Supabase Auth session, if configured
   try {
     const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (user && user.email) {
-      const allowedEmails = (process.env.ADMIN_EMAILS || "asepirfans.9c@gmail.com")
-        .split(",")
-        .map((e) => e.trim().toLowerCase());
-
-      if (allowedEmails.includes(user.email.toLowerCase())) {
-        return { isAuthenticated: true, user };
-      }
-    }
-  } catch (error) {
+    return { isAuthenticated: isAdminEmail(user?.email) };
+  } catch {
     // Supabase auth not configured or session expired
+    return { isAuthenticated: false };
   }
+}
 
-  return { isAuthenticated: false, user: null };
+/** Call at the top of every admin page, so none relies on the middleware alone. */
+export async function requireAdmin(): Promise<void> {
+  const { isAuthenticated } = await checkAdminAuth();
+  if (!isAuthenticated) redirect("/admin/login");
 }

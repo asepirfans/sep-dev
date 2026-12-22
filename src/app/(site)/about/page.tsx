@@ -1,16 +1,17 @@
-import React from "react";
 import type { Metadata } from "next";
 import { getSiteProfile, getAllTechnologies, getSiteExperiences } from "@/lib/queries/projects";
-import { TechTag } from "@/components/ui/TechTag";
-import { Award, Briefcase, GraduationCap, ShieldCheck, Terminal, FileText } from "lucide-react";
+import { LitText } from "@/components/site/LitText";
+import { ScrollMotion } from "@/components/site/ScrollMotion";
 
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: "About & Engineering Profile — Asep Irfan Setiawan",
-  description:
-    "Professional background, engineering philosophy, automation experience, and technical skill matrix of Asep Irfan Setiawan.",
+  title: "About",
+  description: "Experience, education, certifications and skills of Asep Irfan Setiawan.",
 };
+
+const DEFAULT_PHILOSOPHY =
+  "I prefer straightforward systems over clever complexity. Good engineering should make a product easier to understand, operate, debug, and extend.";
 
 export default async function AboutPage() {
   const [profile, techs, experiences] = await Promise.all([
@@ -19,172 +20,137 @@ export default async function AboutPage() {
     getSiteExperiences(),
   ]);
 
-  // Group technologies by category
-  const categories = Array.from(new Set(techs.map((t) => t.category || "General")));
+  const skillGroups = [...new Set(techs.map((tech) => tech.category || "Other"))].map((category) => ({
+    category,
+    names: techs.filter((tech) => (tech.category || "Other") === category).map((tech) => tech.name),
+  }));
+  const school = profile.educationSchool || "Politeknik Manufaktur Bandung";
+  const educationDetail: string = profile.educationDetail || "";
+  // The saved detail may repeat the school name; show the degree there instead.
+  const degree = educationDetail.startsWith(school)
+    ? educationDetail.replace(school, profile.education)
+    : educationDetail || profile.education;
+  const certifications: string[] = profile.certifications ?? [];
+
+  const thesis: string =
+    profile.educationThesis ||
+    "Design of an IoT-Based Tomato Plant Disease Monitoring and Early Detection System with Android Application.";
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-      {/* Intro */}
-      <div className="mb-12 pb-10 border-b border-[#232936]">
-        <span className="text-xs font-mono uppercase tracking-wider text-[#f59e0b] block mb-2">
-          Engineering Profile
-        </span>
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#f0f3f6] mb-4">
-          {profile.name || "Asep Irfan Setiawan"}
-        </h1>
-        <p className="text-lg font-mono text-[#f59e0b] mb-6">
-          {profile.currentRole || profile.title || "Software & Automation Engineer"}
-        </p>
-        <div className="space-y-4 text-base text-[#cbd5e1] leading-relaxed whitespace-pre-line">
-          {profile.bio || (
-            <>
-              <p>
-                I'm Asep Irfan Setiawan, a Software & Automation Engineer focused on building practical software systems and eliminating repetitive work through reliable automation.
-              </p>
-              <p>
-                I enjoy working on problems where software needs to connect multiple systems, transform data, automate operational processes, or provide teams with tools that make their work simpler and more predictable.
-              </p>
-            </>
-          )}
-        </div>
-        <div className="mt-6 flex items-center gap-4">
-          <a
-            href={profile.resumeUrl || "/CV_Asep_Irfan_Setiawan.pdf"}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#171b24] hover:bg-[#202634] text-[#cbd5e1] hover:text-white border border-[#2d3748] text-xs font-mono transition-colors shadow-sm"
-          >
-            <FileText className="w-4 h-4 text-[#f59e0b]" />
-            <span>Download Full Resume (PDF)</span>
-          </a>
-        </div>
-      </div>
-
-      {/* Engineering Philosophy */}
-      <section className="mb-14 bg-[#13161c] border border-[#232936] rounded-lg p-6 sm:p-8">
-        <h2 className="text-xl font-bold text-[#f0f3f6] mb-3 flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-[#f59e0b]" />
-          <span>Engineering Philosophy</span>
-        </h2>
-        <div className="space-y-4 text-sm text-[#cbd5e1] leading-relaxed whitespace-pre-line">
-          {profile.philosophy || (
-            <>
-              <p>
-                I prefer straightforward systems over clever complexity. Good engineering should make a product easier to understand, operate, debug, and extend.
-              </p>
-              <p>
-                When designing a solution, I pay attention not only to whether it works, but also to how it behaves when something fails, how easy it is to maintain, and whether the architecture still makes sense as the system grows.
-              </p>
-            </>
-          )}
-        </div>
-      </section>
-
-      {/* Dynamic Experience Timeline */}
-      <section className="mb-14">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold text-[#f0f3f6] flex items-center gap-2">
-            <Briefcase className="w-5 h-5 text-[#f59e0b]" />
-            <span>Professional Experience</span>
-          </h2>
-          <span className="text-xs font-mono text-[#8b9bb4]">
-            {experiences.length} Position(s)
-          </span>
-        </div>
-
-        <div className="space-y-8">
-          {experiences.map((exp: any, idx: number) => (
-            <div
-              key={exp.id || idx}
-              className="bg-[#13161c] border border-[#232936] rounded-lg p-6 hover:border-[#384256] transition-colors"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 mb-2">
-                <h3 className="text-base font-bold text-[#f0f3f6]">{exp.role}</h3>
-                <span className="text-xs font-mono text-[#f59e0b]">{exp.period}</span>
-              </div>
-              <div className="text-xs font-mono text-[#8b9bb4] mb-4">
-                {exp.company} {exp.location ? `• ${exp.location}` : ""}
-              </div>
-              <ul className="space-y-2 text-xs text-[#cbd5e1] list-disc list-outside pl-4">
-                {Array.isArray(exp.points) ? (
-                  exp.points.map((point: string, pIdx: number) => (
-                    <li key={pIdx} className="leading-relaxed">
-                      {point}
-                    </li>
-                  ))
-                ) : (
-                  <li className="leading-relaxed">{exp.points}</li>
-                )}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Education & Certifications */}
-      <section className="mb-14 grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-[#13161c] border border-[#232936] rounded-lg p-6">
-          <h2 className="text-base font-bold text-[#f0f3f6] mb-3 flex items-center gap-2">
-            <GraduationCap className="w-5 h-5 text-[#f59e0b]" />
-            <span>Education</span>
-          </h2>
-          <div className="text-sm font-semibold text-[#f0f3f6] mb-1">
-            {profile.educationSchool || "Politeknik Manufaktur Bandung"}
-          </div>
-          <div className="text-xs font-mono text-[#f59e0b] mb-2">
-            {profile.educationDetail || "B.Eng. in Automation Engineering — GPA 3.62 / 4.00 (Cum Laude)"}
-          </div>
-          <p className="text-xs text-[#8b9bb4]">
-            <strong>Thesis:</strong> {profile.educationThesis || "Design of an IoT-Based Tomato Plant Disease Monitoring and Early Detection System with Android Application."}
-          </p>
-        </div>
-
-        <div className="bg-[#13161c] border border-[#232936] rounded-lg p-6">
-          <h2 className="text-base font-bold text-[#f0f3f6] mb-3 flex items-center gap-2">
-            <Award className="w-5 h-5 text-[#f59e0b]" />
-            <span>Professional Certifications</span>
-          </h2>
-          <div className="space-y-3 text-xs text-[#cbd5e1]">
-            {profile.certifications && profile.certifications.length > 0 ? (
-              profile.certifications.map((cert: string, cIdx: number) => (
-                <div key={cIdx} className={cIdx > 0 ? "pt-2 border-t border-[#1d232f]" : ""}>
-                  <div className="font-semibold text-[#f0f3f6]">{cert}</div>
-                </div>
-              ))
-            ) : (
-              <div>
-                <div className="font-semibold text-[#f0f3f6]">Certified Junior Automation Maintenance Engineer</div>
-                <div className="font-mono text-[#8b9bb4]">BNSP (Indonesian Professional Certification Authority)</div>
-              </div>
+    <ScrollMotion>
+      <section data-motion="pin" className="pinned bg-ink text-white">
+        <div className="wrap sticky top-0 flex h-svh flex-col justify-between pt-24 pb-10">
+          <h1 className="intro-rise text-2xl sm:text-3xl">{profile.name}</h1>
+          <LitText
+            text={profile.bio}
+            className="max-w-[32ch] text-[clamp(2rem,min(6vw,10.5svh),7rem)] leading-[1.02] font-bold tracking-[-0.045em]"
+          />
+          <div className="min-h-12">
+            {profile.resumeUrl && (
+              <a href={profile.resumeUrl} target="_blank" rel="noopener noreferrer" className="btn btn-solid">
+                Open CV
+              </a>
             )}
           </div>
         </div>
       </section>
 
-      {/* Skills Matrix */}
-      <section className="bg-[#13161c] border border-[#232936] rounded-lg p-6 sm:p-8">
-        <h2 className="text-xl font-bold text-[#f0f3f6] mb-6 flex items-center gap-2">
-          <Terminal className="w-5 h-5 text-[#f59e0b]" />
-          <span>Technical Toolkit & Core Skills</span>
-        </h2>
-
-        <div className="space-y-6">
-          {categories.map((cat) => (
-            <div key={cat}>
-              <h3 className="text-xs font-mono uppercase tracking-wider text-[#7e8eab] mb-2.5">
-                {cat}
-              </h3>
-              <div className="flex flex-wrap gap-1.5">
-                {techs
-                  .filter((t) => (t.category || "General") === cat)
-                  .map((tech) => (
-                    <TechTag key={tech.id} name={tech.name} />
+      <section className="wrap py-20 sm:py-32">
+        <h2 className="mb-14 text-[clamp(3rem,9vw,9.5rem)] sm:mb-20">Experience</h2>
+        <ol>
+          {experiences.map((experience) => {
+            const points = Array.isArray(experience.points) ? experience.points : [experience.points];
+            return (
+              <li key={experience.id} data-motion className="job grid gap-x-[5vw] gap-y-8 pb-20 pl-6 sm:pb-28 sm:pl-12 lg:grid-cols-2">
+                <div className="self-start lg:sticky lg:top-28">
+                  <p className="text-lg">{experience.period}</p>
+                  <h3 className="mt-3 text-[clamp(2.25rem,4.4vw,4.75rem)] leading-[0.95] tracking-[-0.045em]">
+                    {experience.company.replace(/\s*\(.*\)$/, "")}
+                  </h3>
+                  <p className="mt-4 text-lg font-semibold">{experience.role}</p>
+                  {experience.location && <p className="text-soft">{experience.location}</p>}
+                </div>
+                <ul className="job-points">
+                  {points.filter(Boolean).map((point, index) => (
+                    <li
+                      key={point}
+                      style={{ "--item": index } as React.CSSProperties}
+                      className="border-t border-line py-5 text-lg leading-snug sm:text-xl"
+                    >
+                      {point}
+                    </li>
                   ))}
-              </div>
-            </div>
-          ))}
+                </ul>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <section data-motion="pin" className="pinned bg-ink text-white">
+        <div className="wrap sticky top-0 flex h-svh flex-col justify-center gap-8 pt-16">
+          <h2 className="text-2xl sm:text-3xl">How I work</h2>
+          <LitText
+            text={profile.philosophy || DEFAULT_PHILOSOPHY}
+            className="max-w-[32ch] text-[clamp(2rem,min(6vw,10.5svh),7rem)] leading-[1.02] font-bold tracking-[-0.045em]"
+          />
         </div>
       </section>
-    </div>
+
+      {skillGroups.length > 0 && (
+        <section className="overflow-x-clip py-20 sm:py-32">
+          <div className="wrap">
+            <h2 className="mb-14 text-[clamp(3rem,9vw,9.5rem)] sm:mb-20">Skills</h2>
+            <div className="space-y-14 sm:space-y-20">
+              {skillGroups.map((group, groupIndex) => (
+                <div key={group.category} data-motion style={{ "--side": groupIndex % 2 ? -1 : 1 } as React.CSSProperties}>
+                  <h3 className="mb-5 text-xl">{group.category}</h3>
+                  <ul className="flex flex-wrap gap-2 sm:gap-3">
+                    {group.names.map((name, index) => (
+                      <li
+                        key={name}
+                        style={{ "--item": index } as React.CSSProperties}
+                        className="skill rounded-full border-2 border-ink px-5 py-2 text-lg font-semibold tracking-[-0.02em] sm:px-8 sm:py-3.5 sm:text-[clamp(1.4rem,2.3vw,2.4rem)]"
+                      >
+                        {name}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="pb-20 sm:pb-32">
+        <div data-motion className="wrap">
+          <div className="rise">
+            <h2 className="text-2xl sm:text-3xl">Education</h2>
+            <h3 className="mt-5 max-w-[16ch] text-[clamp(2.5rem,6.6vw,7rem)] leading-[0.93] tracking-[-0.05em]">{school}</h3>
+            <div className="mt-8 grid gap-x-[5vw] gap-y-4 text-lg sm:text-xl lg:grid-cols-2">
+              <p className="font-semibold">{degree}</p>
+              <p className="max-w-[48ch]">Thesis: {thesis}</p>
+            </div>
+          </div>
+        </div>
+
+        {certifications.length > 0 && (
+          <div className="mt-20 sm:mt-28">
+            <h2 className="wrap mb-8 text-2xl sm:text-3xl">Certifications</h2>
+            <ul className="border-b border-ink">
+              {certifications.map((certification) => (
+                <li
+                  key={certification}
+                  className="row-invert wrap border-t border-ink py-6 text-xl font-bold tracking-[-0.03em] sm:py-8 sm:text-[clamp(1.5rem,2.8vw,3rem)] sm:leading-tight"
+                >
+                  {certification}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+    </ScrollMotion>
   );
 }

@@ -3,7 +3,7 @@
 import { db } from "@/db";
 import { siteSettings } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { revalidateSite } from "@/lib/utils/revalidate";
 import { checkAdminAuth } from "@/lib/auth/admin";
 import { createClient } from "@supabase/supabase-js";
 
@@ -68,10 +68,7 @@ export async function updateAboutAndExperiencesAction(payload: {
       }
     }
 
-    revalidatePath("/about");
-    revalidatePath("/admin/about");
-    revalidatePath("/admin/settings");
-    revalidatePath("/");
+    revalidateSite();
 
     return { success: true };
   } catch (error: any) {
@@ -160,9 +157,7 @@ export async function uploadResumeAction(formData: FormData): Promise<{
         .where(eq(siteSettings.key, "profile"));
     }
 
-    revalidatePath("/about");
-    revalidatePath("/admin/about");
-    revalidatePath("/");
+    revalidateSite();
 
     return {
       success: true,

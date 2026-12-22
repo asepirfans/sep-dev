@@ -3,7 +3,7 @@
 import { db } from "@/db";
 import { technologies } from "@/db/schema";
 import { eq, asc } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { revalidateSite } from "@/lib/utils/revalidate";
 import { checkAdminAuth } from "@/lib/auth/admin";
 
 export async function createTechnologyAction(payload: {
@@ -50,11 +50,7 @@ export async function createTechnologyAction(payload: {
       })
       .returning();
 
-    revalidatePath("/about");
-    revalidatePath("/admin/about");
-    revalidatePath("/admin/projects");
-    revalidatePath("/projects");
-    revalidatePath("/");
+    revalidateSite();
 
     return { success: true, technology: inserted };
   } catch (error: any) {
@@ -72,11 +68,7 @@ export async function deleteTechnologyAction(id: string) {
 
     await db.delete(technologies).where(eq(technologies.id, id));
 
-    revalidatePath("/about");
-    revalidatePath("/admin/about");
-    revalidatePath("/admin/projects");
-    revalidatePath("/projects");
-    revalidatePath("/");
+    revalidateSite();
 
     return { success: true };
   } catch (error: any) {

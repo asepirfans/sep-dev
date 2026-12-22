@@ -10,6 +10,7 @@ export async function getFeaturedProjects() {
         title: projects.title,
         slug: projects.slug,
         excerpt: projects.excerpt,
+        performance: projects.performance,
         category: projects.category,
         role: projects.role,
         year: projects.year,
@@ -70,6 +71,7 @@ export async function getAllPublishedProjects(category?: string) {
         title: projects.title,
         slug: projects.slug,
         excerpt: projects.excerpt,
+        performance: projects.performance,
         category: projects.category,
         role: projects.role,
         year: projects.year,
@@ -199,7 +201,8 @@ export async function getAdminProjects() {
     return list;
   } catch (error) {
     console.error("Error fetching admin projects:", error);
-    return [];
+    // The admin must not mistake a database problem for missing data
+    throw error;
   }
 }
 
@@ -234,45 +237,23 @@ export async function getProjectById(id: string) {
     };
   } catch (error) {
     console.error("Error fetching project by id:", error);
-    return null;
+    // The admin must not mistake a database problem for missing data
+    throw error;
   }
 }
 
-export async function getAllTechnologies() {
+export async function getAllTechnologies({ strict = false } = {}) {
   try {
     return await db.select().from(technologies).orderBy(asc(technologies.name));
   } catch (error) {
     console.error("Error fetching technologies:", error);
+    if (strict) throw error;
     return [];
   }
 }
 
-export async function getSiteStats() {
-  try {
-    const published = await db
-      .select({ id: projects.id, category: projects.category })
-      .from(projects)
-      .where(eq(projects.status, "published"));
-
-    const totalProjects = published.length;
-    const uniqueCategories = new Set(published.map((p) => p.category)).size;
-
-    return {
-      totalProjectsCount: totalProjects,
-      totalProjectsDisplay: totalProjects > 0 ? `${totalProjects}+` : "0",
-      totalCategoriesCount: uniqueCategories > 0 ? uniqueCategories : 4,
-    };
-  } catch (error) {
-    console.error("Error fetching site stats:", error);
-    return {
-      totalProjectsCount: 7,
-      totalProjectsDisplay: "7+",
-      totalCategoriesCount: 4,
-    };
-  }
-}
-
-export async function getSiteProfile() {
+/** `strict` throws on a database error, so the admin never saves the defaults over real data. */
+export async function getSiteProfile({ strict = false } = {}) {
   try {
     const [setting] = await db
       .select()
@@ -325,6 +306,7 @@ export async function getSiteProfile() {
     };
   } catch (error) {
     console.error("Error fetching site profile:", error);
+    if (strict) throw error;
     const careerStartYear = 2023;
     const autoExperienceYears = `${Math.max(1, new Date().getFullYear() - careerStartYear)}+ Yrs`;
 
@@ -392,7 +374,8 @@ export const DEFAULT_EXPERIENCES = [
   },
 ];
 
-export async function getSiteExperiences() {
+/** `strict` throws on a database error, so the admin never saves the defaults over real data. */
+export async function getSiteExperiences({ strict = false } = {}) {
   try {
     const [setting] = await db
       .select()
@@ -407,6 +390,7 @@ export async function getSiteExperiences() {
     return setting.value as typeof DEFAULT_EXPERIENCES;
   } catch (error) {
     console.error("Error fetching site experiences:", error);
+    if (strict) throw error;
     return DEFAULT_EXPERIENCES;
   }
 }

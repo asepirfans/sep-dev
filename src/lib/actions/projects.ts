@@ -1,33 +1,52 @@
 "use server";
 
 import { db } from "@/db";
-import { projects, projectTechnologies, projectMedia } from "@/db/schema";
+import { projects, projectTechnologies, projectMedia, type Project } from "@/db/schema";
+import type { ZodError } from "zod";
 import { projectSchema, ProjectFormData } from "@/lib/validations/project";
-import { eq, asc, desc } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
+import { eq } from "drizzle-orm";
+import { revalidateSite } from "@/lib/utils/revalidate";
 import { checkAdminAuth } from "@/lib/auth/admin";
 
-export async function createProjectAction(formData: ProjectFormData) {
+export interface ProjectActionResult {
+  success: boolean;
+  error?: string;
+  /** First message per form field, keyed by field name. */
+  fieldErrors?: Record<string, string>;
+  project?: Project;
+}
+
+function invalidForm(error: ZodError): ProjectActionResult {
+  const fieldErrors: Record<string, string> = {};
+  for (const issue of error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
+  return { success: false, error: "Some fields need a fix.", fieldErrors };
+}
+
+function saveFailed(error: unknown): ProjectActionResult {
+  console.error("Error saving project:", error);
+  // Drizzle wraps the Postgres error; 23505 is a unique violation, here always the slug
+  const { code, cause } = error as { code?: string; cause?: { code?: string } };
+  if (code === "23505" || cause?.code === "23505") {
+    return {
+      success: false,
+      error: "Some fields need a fix.",
+      fieldErrors: { slug: "Another project already uses this address." },
+    };
+  }
+  return { success: false, error: "The project could not be saved. Try again in a moment." };
+}
+
+export async function createProjectAction(formData: ProjectFormData): Promise<ProjectActionResult> {
   try {
     const auth = await checkAdminAuth();
     if (!auth.isAuthenticated) {
       return { success: false, error: "Unauthorized: Admin access required." };
     }
 
-    let validated;
-    try {
-      validated = projectSchema.parse(formData);
-    } catch (err: any) {
-      if (err.errors) {
-        const readableErrors = err.errors
-          .map((e: any) => `• ${e.path.join(".")}: ${e.message}`)
-          .join("\n");
-        return { success: false, error: `Please check the following required fields:\n${readableErrors}` };
-      }
-      return { success: false, error: err.message || "Validation failed" };
-    }
+    const parsed = projectSchema.safeParse(formData);
+    if (!parsed.success) return invalidForm(parsed.error);
 
-    const { technologyIds, galleryImages, ...projectData } = validated;
+    const { technologyIds, galleryImages, ...projectData } = parsed.data;
 
     let insertedProject: any;
 
@@ -85,38 +104,25 @@ export async function createProjectAction(formData: ProjectFormData) {
       }
     });
 
-    revalidatePath("/projects");
-    revalidatePath("/admin/projects");
-    revalidatePath("/");
+    revalidateSite();
 
     return { success: true, project: insertedProject };
   } catch (error: any) {
-    console.error("Error creating project:", error);
-    return { success: false, error: error.message || "Failed to create project" };
+    return saveFailed(error);
   }
 }
 
-export async function updateProjectAction(id: string, formData: ProjectFormData) {
+export async function updateProjectAction(id: string, formData: ProjectFormData): Promise<ProjectActionResult> {
   try {
     const auth = await checkAdminAuth();
     if (!auth.isAuthenticated) {
       return { success: false, error: "Unauthorized: Admin access required." };
     }
 
-    let validated;
-    try {
-      validated = projectSchema.parse(formData);
-    } catch (err: any) {
-      if (err.errors) {
-        const readableErrors = err.errors
-          .map((e: any) => `• ${e.path.join(".")}: ${e.message}`)
-          .join("\n");
-        return { success: false, error: `Please check the following required fields:\n${readableErrors}` };
-      }
-      return { success: false, error: err.message || "Validation failed" };
-    }
+    const parsed = projectSchema.safeParse(formData);
+    if (!parsed.success) return invalidForm(parsed.error);
 
-    const { technologyIds, galleryImages, ...projectData } = validated;
+    const { technologyIds, galleryImages, ...projectData } = parsed.data;
 
     let updatedProject: any;
 
@@ -134,6 +140,7 @@ export async function updateProjectAction(id: string, formData: ProjectFormData)
         .where(eq(projects.id, id))
         .returning();
 
+      if (!updated) return;
       updatedProject = updated;
 
       // Update technology associations in single transaction
@@ -184,15 +191,11 @@ export async function updateProjectAction(id: string, formData: ProjectFormData)
       return { success: false, error: "Project not found or not updated" };
     }
 
-    revalidatePath("/projects");
-    revalidatePath(`/projects/${updatedProject.slug}`);
-    revalidatePath("/admin/projects");
-    revalidatePath("/");
+    revalidateSite();
 
     return { success: true, project: updatedProject };
   } catch (error: any) {
-    console.error("Error updating project:", error);
-    return { success: false, error: error.message || "Failed to update project" };
+    return saveFailed(error);
   }
 }
 
@@ -216,9 +219,7 @@ export async function togglePublishAction(id: string, currentStatus: string) {
       .where(eq(projects.id, id))
       .returning();
 
-    revalidatePath("/projects");
-    revalidatePath("/admin/projects");
-    revalidatePath("/");
+    revalidateSite();
 
     return { success: true, status: nextStatus };
   } catch (error: any) {
@@ -244,9 +245,7 @@ export async function toggleFeaturedAction(id: string, currentFeatured: boolean)
       })
       .where(eq(projects.id, id));
 
-    revalidatePath("/projects");
-    revalidatePath("/admin/projects");
-    revalidatePath("/");
+    revalidateSite();
 
     return { success: true, featured: nextFeatured };
   } catch (error: any) {
@@ -264,12 +263,7 @@ export async function deleteProjectAction(id: string) {
 
     const [deleted] = await db.delete(projects).where(eq(projects.id, id)).returning();
 
-    revalidatePath("/projects");
-    if (deleted) {
-      revalidatePath(`/projects/${deleted.slug}`);
-    }
-    revalidatePath("/admin/projects");
-    revalidatePath("/");
+    revalidateSite();
 
     return { success: true };
   } catch (error: any) {
@@ -289,50 +283,16 @@ export async function reorderProjectsAction(orderedIds: string[]) {
       for (let i = 0; i < orderedIds.length; i++) {
         await tx
           .update(projects)
-          .set({ displayOrder: i + 1, updatedAt: new Date() })
+          .set({ displayOrder: i + 1 })
           .where(eq(projects.id, orderedIds[i]));
       }
     });
 
-    revalidatePath("/projects");
-    revalidatePath("/admin/projects");
-    revalidatePath("/");
+    revalidateSite();
 
     return { success: true };
   } catch (error: any) {
     console.error("Error reordering projects:", error);
-    return { success: false, error: error.message };
-  }
-}
-
-export async function autoSequenceProjectsAction() {
-  try {
-    const auth = await checkAdminAuth();
-    if (!auth.isAuthenticated) {
-      return { success: false, error: "Unauthorized: Admin access required." };
-    }
-
-    const allProjects = await db
-      .select({ id: projects.id })
-      .from(projects)
-      .orderBy(asc(projects.displayOrder), desc(projects.updatedAt));
-
-    await db.transaction(async (tx) => {
-      for (let i = 0; i < allProjects.length; i++) {
-        await tx
-          .update(projects)
-          .set({ displayOrder: i + 1, updatedAt: new Date() })
-          .where(eq(projects.id, allProjects[i].id));
-      }
-    });
-
-    revalidatePath("/projects");
-    revalidatePath("/admin/projects");
-    revalidatePath("/");
-
-    return { success: true };
-  } catch (error: any) {
-    console.error("Error auto-sequencing projects:", error);
     return { success: false, error: error.message };
   }
 }
