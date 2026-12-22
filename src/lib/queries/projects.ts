@@ -1,194 +1,205 @@
 import { db } from "@/db";
 import { projects, technologies, projectTechnologies, projectMedia, siteSettings } from "@/db/schema";
 import { eq, and, desc, asc } from "drizzle-orm";
+import { readProjects, readSetting, readTechnologies, withBackup, type BackupProject } from "@/lib/queries/backup";
+
+const withCover = (project: BackupProject) => ({
+  ...project,
+  coverImageUrl: project.coverImageUrl || project.media[0]?.url || null,
+});
 
 export async function getFeaturedProjects() {
-  try {
-    const list = await db
-      .select({
-        id: projects.id,
-        title: projects.title,
-        slug: projects.slug,
-        excerpt: projects.excerpt,
-        performance: projects.performance,
-        category: projects.category,
-        role: projects.role,
-        year: projects.year,
-        featured: projects.featured,
-        coverImageUrl: projects.coverImageUrl,
-        liveUrl: projects.liveUrl,
-        repositoryUrl: projects.repositoryUrl,
-        displayOrder: projects.displayOrder,
-        publishedAt: projects.publishedAt,
-      })
-      .from(projects)
-      .where(and(eq(projects.status, "published"), eq(projects.featured, true)))
-      .orderBy(asc(projects.displayOrder), desc(projects.publishedAt));
-
-    // Fetch technologies and media in parallel
-    const projectsWithTechAndMedia = await Promise.all(
-      list.map(async (project) => {
-        const [techs, mediaList] = await Promise.all([
-          db
-            .select({
-              id: technologies.id,
-              name: technologies.name,
-              slug: technologies.slug,
-            })
-            .from(projectTechnologies)
-            .innerJoin(technologies, eq(projectTechnologies.technologyId, technologies.id))
-            .where(eq(projectTechnologies.projectId, project.id)),
-          db
-            .select({ url: projectMedia.url })
-            .from(projectMedia)
-            .where(eq(projectMedia.projectId, project.id))
-            .orderBy(asc(projectMedia.displayOrder))
-            .limit(1),
-        ]);
-
-        const resolvedCover = project.coverImageUrl || mediaList[0]?.url || null;
-
-        return {
-          ...project,
-          coverImageUrl: resolvedCover,
-          technologies: techs,
-        };
-      })
-    );
-
-    return projectsWithTechAndMedia;
-  } catch (error) {
-    console.error("Error fetching featured projects:", error);
-    return [];
-  }
-}
-
-export async function getAllPublishedProjects(category?: string) {
-  try {
-    const query = db
-      .select({
-        id: projects.id,
-        title: projects.title,
-        slug: projects.slug,
-        excerpt: projects.excerpt,
-        performance: projects.performance,
-        category: projects.category,
-        role: projects.role,
-        year: projects.year,
-        featured: projects.featured,
-        coverImageUrl: projects.coverImageUrl,
-        liveUrl: projects.liveUrl,
-        repositoryUrl: projects.repositoryUrl,
-        displayOrder: projects.displayOrder,
-        publishedAt: projects.publishedAt,
-      })
-      .from(projects)
-      .where(
-        category && category !== "All"
-          ? and(eq(projects.status, "published"), eq(projects.category, category))
-          : eq(projects.status, "published")
-      )
-      .orderBy(asc(projects.displayOrder), desc(projects.publishedAt));
-
-    const list = await query;
-
-    const projectsWithTechAndMedia = await Promise.all(
-      list.map(async (project) => {
-        const [techs, mediaList] = await Promise.all([
-          db
-            .select({
-              id: technologies.id,
-              name: technologies.name,
-              slug: technologies.slug,
-            })
-            .from(projectTechnologies)
-            .innerJoin(technologies, eq(projectTechnologies.technologyId, technologies.id))
-            .where(eq(projectTechnologies.projectId, project.id)),
-          db
-            .select({ url: projectMedia.url })
-            .from(projectMedia)
-            .where(eq(projectMedia.projectId, project.id))
-            .orderBy(asc(projectMedia.displayOrder))
-            .limit(1),
-        ]);
-
-        const resolvedCover = project.coverImageUrl || mediaList[0]?.url || null;
-
-        return {
-          ...project,
-          coverImageUrl: resolvedCover,
-          technologies: techs,
-        };
-      })
-    );
-
-    return projectsWithTechAndMedia;
-  } catch (error) {
-    console.error("Error fetching all projects:", error);
-    return [];
-  }
-}
-
-export async function getProjectBySlug(slug: string, includeDraft = false) {
-  try {
-    const [project] = await db
-      .select()
-      .from(projects)
-      .where(
-        includeDraft
-          ? eq(projects.slug, slug)
-          : and(eq(projects.slug, slug), eq(projects.status, "published"))
-      )
-      .limit(1);
-
-    if (!project) return null;
-
-    const [techs, media, related] = await Promise.all([
-      db
-        .select({
-          id: technologies.id,
-          name: technologies.name,
-          slug: technologies.slug,
-          category: technologies.category,
-        })
-        .from(projectTechnologies)
-        .innerJoin(technologies, eq(projectTechnologies.technologyId, technologies.id))
-        .where(eq(projectTechnologies.projectId, project.id)),
-
-      db
-        .select()
-        .from(projectMedia)
-        .where(eq(projectMedia.projectId, project.id))
-        .orderBy(asc(projectMedia.displayOrder)),
-
-      db
+  return withBackup(
+    "featured projects",
+    async () => {
+      const list = await db
         .select({
           id: projects.id,
           title: projects.title,
           slug: projects.slug,
           excerpt: projects.excerpt,
+          performance: projects.performance,
           category: projects.category,
+          role: projects.role,
           year: projects.year,
+          featured: projects.featured,
           coverImageUrl: projects.coverImageUrl,
+          liveUrl: projects.liveUrl,
+          repositoryUrl: projects.repositoryUrl,
+          displayOrder: projects.displayOrder,
+          publishedAt: projects.publishedAt,
         })
         .from(projects)
-        .where(and(eq(projects.status, "published"), eq(projects.category, project.category)))
-        .orderBy(asc(projects.displayOrder))
-        .limit(3),
-    ]);
+        .where(and(eq(projects.status, "published"), eq(projects.featured, true)))
+        .orderBy(asc(projects.displayOrder), desc(projects.publishedAt));
 
-    const filteredRelated = related.filter((r) => r.id !== project.id).slice(0, 2);
+      // Fetch technologies and media in parallel
+      const projectsWithTechAndMedia = await Promise.all(
+        list.map(async (project) => {
+          const [techs, mediaList] = await Promise.all([
+            db
+              .select({
+                id: technologies.id,
+                name: technologies.name,
+                slug: technologies.slug,
+              })
+              .from(projectTechnologies)
+              .innerJoin(technologies, eq(projectTechnologies.technologyId, technologies.id))
+              .where(eq(projectTechnologies.projectId, project.id)),
+            db
+              .select({ url: projectMedia.url })
+              .from(projectMedia)
+              .where(eq(projectMedia.projectId, project.id))
+              .orderBy(asc(projectMedia.displayOrder))
+              .limit(1),
+          ]);
 
-    return {
-      ...project,
-      technologies: techs,
-      media,
-      related: filteredRelated,
-    };
-  } catch (error) {
-    console.error("Error fetching project by slug:", error);
-    return null;
-  }
+          const resolvedCover = project.coverImageUrl || mediaList[0]?.url || null;
+
+          return {
+            ...project,
+            coverImageUrl: resolvedCover,
+            technologies: techs,
+          };
+        })
+      );
+
+      return projectsWithTechAndMedia;
+    },
+    async () => (await readProjects("&featured=is.true")).map(withCover)
+  );
+}
+
+export async function getAllPublishedProjects(category?: string) {
+  return withBackup(
+    "projects",
+    async () => {
+      const query = db
+        .select({
+          id: projects.id,
+          title: projects.title,
+          slug: projects.slug,
+          excerpt: projects.excerpt,
+          performance: projects.performance,
+          category: projects.category,
+          role: projects.role,
+          year: projects.year,
+          featured: projects.featured,
+          coverImageUrl: projects.coverImageUrl,
+          liveUrl: projects.liveUrl,
+          repositoryUrl: projects.repositoryUrl,
+          displayOrder: projects.displayOrder,
+          publishedAt: projects.publishedAt,
+        })
+        .from(projects)
+        .where(
+          category && category !== "All"
+            ? and(eq(projects.status, "published"), eq(projects.category, category))
+            : eq(projects.status, "published")
+        )
+        .orderBy(asc(projects.displayOrder), desc(projects.publishedAt));
+
+      const list = await query;
+
+      const projectsWithTechAndMedia = await Promise.all(
+        list.map(async (project) => {
+          const [techs, mediaList] = await Promise.all([
+            db
+              .select({
+                id: technologies.id,
+                name: technologies.name,
+                slug: technologies.slug,
+              })
+              .from(projectTechnologies)
+              .innerJoin(technologies, eq(projectTechnologies.technologyId, technologies.id))
+              .where(eq(projectTechnologies.projectId, project.id)),
+            db
+              .select({ url: projectMedia.url })
+              .from(projectMedia)
+              .where(eq(projectMedia.projectId, project.id))
+              .orderBy(asc(projectMedia.displayOrder))
+              .limit(1),
+          ]);
+
+          const resolvedCover = project.coverImageUrl || mediaList[0]?.url || null;
+
+          return {
+            ...project,
+            coverImageUrl: resolvedCover,
+            technologies: techs,
+          };
+        })
+      );
+
+      return projectsWithTechAndMedia;
+    },
+    async () =>
+      (await readProjects(category && category !== "All" ? `&category=eq.${encodeURIComponent(category)}` : "")).map(withCover)
+  );
+}
+
+export async function getProjectBySlug(slug: string) {
+  return withBackup(
+    "a project",
+    async () => {
+      const [project] = await db
+        .select()
+        .from(projects)
+        .where(and(eq(projects.slug, slug), eq(projects.status, "published")))
+        .limit(1);
+
+      if (!project) return null;
+
+      const [techs, media, related] = await Promise.all([
+        db
+          .select({
+            id: technologies.id,
+            name: technologies.name,
+            slug: technologies.slug,
+            category: technologies.category,
+          })
+          .from(projectTechnologies)
+          .innerJoin(technologies, eq(projectTechnologies.technologyId, technologies.id))
+          .where(eq(projectTechnologies.projectId, project.id)),
+
+        db
+          .select()
+          .from(projectMedia)
+          .where(eq(projectMedia.projectId, project.id))
+          .orderBy(asc(projectMedia.displayOrder)),
+
+        db
+          .select({
+            id: projects.id,
+            title: projects.title,
+            slug: projects.slug,
+            excerpt: projects.excerpt,
+            category: projects.category,
+            year: projects.year,
+            coverImageUrl: projects.coverImageUrl,
+          })
+          .from(projects)
+          .where(and(eq(projects.status, "published"), eq(projects.category, project.category)))
+          .orderBy(asc(projects.displayOrder))
+          .limit(3),
+      ]);
+
+      const filteredRelated = related.filter((r) => r.id !== project.id).slice(0, 2);
+
+      return {
+        ...project,
+        technologies: techs,
+        media,
+        related: filteredRelated,
+      };
+    },
+    async () => {
+      const [project] = await readProjects(`&slug=eq.${encodeURIComponent(slug)}`);
+      if (!project) return null;
+      const sameKind = await readProjects(`&category=eq.${encodeURIComponent(project.category)}&limit=3`);
+      return { ...project, related: sameKind.filter((other) => other.id !== project.id).slice(0, 2) };
+    }
+  );
 }
 
 export async function getAdminProjects() {
@@ -244,7 +255,8 @@ export async function getProjectById(id: string) {
 
 export async function getAllTechnologies({ strict = false } = {}) {
   try {
-    return await db.select().from(technologies).orderBy(asc(technologies.name));
+    const direct = () => db.select().from(technologies).orderBy(asc(technologies.name)).execute();
+    return await (strict ? direct() : withBackup("technologies", direct, readTechnologies));
   } catch (error) {
     console.error("Error fetching technologies:", error);
     if (strict) throw error;
@@ -252,14 +264,16 @@ export async function getAllTechnologies({ strict = false } = {}) {
   }
 }
 
+async function getSetting(key: string, strict: boolean): Promise<{ value: unknown } | undefined> {
+  const direct = async () =>
+    (await db.select({ value: siteSettings.value }).from(siteSettings).where(eq(siteSettings.key, key)).limit(1))[0];
+  return strict ? direct() : withBackup(`site ${key}`, direct, () => readSetting(key));
+}
+
 /** `strict` throws on a database error, so the admin never saves the defaults over real data. */
 export async function getSiteProfile({ strict = false } = {}) {
   try {
-    const [setting] = await db
-      .select()
-      .from(siteSettings)
-      .where(eq(siteSettings.key, "profile"))
-      .limit(1);
+    const setting = await getSetting("profile", strict);
 
     // Calculate dynamic experience starting from graduation/work start in 2023
     const careerStartYear = 2023;
@@ -377,11 +391,7 @@ export const DEFAULT_EXPERIENCES = [
 /** `strict` throws on a database error, so the admin never saves the defaults over real data. */
 export async function getSiteExperiences({ strict = false } = {}) {
   try {
-    const [setting] = await db
-      .select()
-      .from(siteSettings)
-      .where(eq(siteSettings.key, "experiences"))
-      .limit(1);
+    const setting = await getSetting("experiences", strict);
 
     if (!setting || !Array.isArray(setting.value) || setting.value.length === 0) {
       return DEFAULT_EXPERIENCES;
