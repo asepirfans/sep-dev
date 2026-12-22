@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useSelectedLayoutSegment } from "next/navigation";
 
 const NAV_LINKS = [
   { name: "Home", href: "/" },
@@ -17,7 +17,8 @@ interface HeaderProps {
 }
 
 export function Header({ name, role, resumeUrl }: HeaderProps) {
-  const pathname = usePathname();
+  // null on the home page. usePathname can report "/index" there on Vercel.
+  const segment = useSelectedLayoutSegment();
 
   // The negative margin lets each page's black top run up behind the bar
   return (
@@ -26,12 +27,12 @@ export function Header({ name, role, resumeUrl }: HeaderProps) {
         {/* Phones have no room for this; "Home" covers it there */}
         <Link href="/" className="hidden font-semibold whitespace-nowrap sm:block">
           {/* The home page already shows the name as its headline */}
-          {pathname === "/" ? role : name}
+          {segment === null ? role : name}
         </Link>
 
         <nav aria-label="Main" className="flex w-full items-center justify-between sm:w-auto sm:gap-8">
           {NAV_LINKS.map((link) => {
-            const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`);
+            const isActive = link.href === `/${segment ?? ""}`;
             return (
               <Link
                 key={link.href}
