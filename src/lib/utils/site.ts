@@ -46,7 +46,7 @@ export function keepRanges<T extends string | undefined>(text: T): T {
 }
 
 /** Projects with a film in public/videos: <slug>.mp4 and <slug>.jpg. */
-const FILMED = new Set(["celengan-genz", "website-tracking-progres-gym"]);
+const FILMED = new Set(["celengan-genz", "website-tracking-progres-gym", "qc-inspection-system"]);
 
 export function projectVideo(slug: string): { src: string; poster: string } | null {
   return FILMED.has(slug) ? { src: `/videos/${slug}.mp4`, poster: `/videos/${slug}.jpg` } : null;
