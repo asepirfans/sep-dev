@@ -30,6 +30,8 @@ async function read<T>(path: string): Promise<T> {
   const response = await fetch(`${url}/rest/v1/${path}`, {
     headers: { apikey: key },
     signal: AbortSignal.timeout(10_000),
+    // Admin edits and new projects show up within a minute or two
+    next: { revalidate: 60 },
   });
   if (!response.ok) throw new Error(`Supabase API answered ${response.status} for ${path.split("?")[0]}.`);
   return response.json();
