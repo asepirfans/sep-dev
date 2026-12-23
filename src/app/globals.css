@@ -568,6 +568,75 @@
   clip-path: inset(calc((1 - var(--in, 1)) * 12%) calc((1 - var(--in, 1)) * 22%) round 1rem);
 }
 
+/* QC stamp at the end of a project. The mask leaves gaps like worn rubber. */
+.stamp {
+  display: inline-flex;
+  flex-direction: column;
+  max-width: 100%;
+  margin: 1.5rem 0.75rem 0;
+  padding: 0.6rem 1.5rem 0.8rem;
+  border: 6px solid var(--color-ink);
+  border-radius: 0.9rem;
+  outline: 2px solid var(--color-ink);
+  outline-offset: 4px;
+  text-align: center;
+  transform: rotate(-9deg);
+  mask: radial-gradient(circle at 30% 40%, transparent 0.9px, #000 1.5px) 0 0 / 11px 13px,
+    radial-gradient(circle at 60% 60%, transparent 1.3px, #000 2px) 3px 5px / 29px 23px;
+  mask-composite: intersect;
+}
+
+.stamp-text {
+  font-size: clamp(3rem, 8vw, 6.5rem);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.stamp-note {
+  margin-top: 0.35rem;
+  font-weight: 600;
+}
+
+/* CV pages come out of a slot like fresh prints */
+.cv-pages {
+  display: grid;
+  gap: 2.5rem 2rem;
+  align-items: start;
+}
+
+.cv-pages:has(> :nth-child(2)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
+}
+
+.cv-slot {
+  overflow: hidden;
+  border-top: 4px solid #3a3a3a;
+  border-radius: 3px;
+}
+
+.cv-slot:only-child {
+  max-width: 60rem;
+}
+
+.cv-sheet {
+  animation: cv-print 1100ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.cv-sheet canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background-color: #fff;
+}
+
+@keyframes cv-print {
+  from {
+    transform: translateY(-101%);
+  }
+}
+
 /* On phones and tablets the card first fills the screen. Scrolling then winds the strap
    up: IdCard takes --up from 0 to 1 while the name and the text move in. */
 @media (max-width: 1023px) and (min-height: 480px) {

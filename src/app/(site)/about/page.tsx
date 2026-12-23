@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getSiteProfile, getAllTechnologies, getSiteExperiences } from "@/lib/queries/projects";
 import { qrShape } from "@/lib/utils/qr";
 import { whatsappUrl } from "@/lib/utils/site";
@@ -6,7 +7,7 @@ import { IdCard } from "@/components/site/IdCard";
 import { LitText } from "@/components/site/LitText";
 import { ScrollMotion } from "@/components/site/ScrollMotion";
 
-export const revalidate = 0;
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "About",
@@ -51,9 +52,9 @@ export default async function AboutPage() {
             />
             <div className="min-h-12">
               {profile.resumeUrl && (
-                <a href={profile.resumeUrl} target="_blank" rel="noopener noreferrer" className="btn btn-solid">
+                <Link href="/cv" className="btn btn-solid">
                   Open CV
-                </a>
+                </Link>
               )}
             </div>
           </div>

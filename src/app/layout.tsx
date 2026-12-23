@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     template: "%s | Asep Irfan Setiawan",
   },
   description:
-    "Asep Irfan Setiawan builds software and automation for factories: PLCs, vision inspection, machine monitoring and internal tools.",
+    "Asep Irfan Setiawan builds automation, vision AI, IoT and web apps.",
   keywords: [
     "Asep Irfan Setiawan",
     "Software Engineer",
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     siteName: "Asep Irfan Setiawan Portfolio",
     title: "Asep Irfan Setiawan — Software & Automation Engineer",
     description:
-      "Software and automation for factories: PLCs, vision inspection, machine monitoring and internal tools.",
+      "Asep Irfan Setiawan builds automation, vision AI, IoT and web apps.",
   },
 };
 

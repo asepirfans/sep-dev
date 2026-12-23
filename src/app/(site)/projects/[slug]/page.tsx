@@ -6,9 +6,13 @@ import { MarkdownRenderer } from "@/components/site/MarkdownRenderer";
 import { ProjectCard } from "@/components/site/ProjectCard";
 import { ScrollMotion } from "@/components/site/ScrollMotion";
 import { ProjectImageCarousel } from "@/components/site/ProjectImageCarousel";
+import { Stamp } from "@/components/site/Stamp";
 import { ProjectVideo } from "@/components/site/ProjectVideo";
 import { YouTubePlayer } from "@/components/site/YouTubePlayer";
 import { categoryLabel, firstPoint, keepRanges, projectVideo, splitTitle, youtubeVideo } from "@/lib/utils/site";
+
+/** Factory work gets the inspection stamp. */
+const FACTORY = new Set(["AI", "PLC", "WEB_INDUSTRIAL"]);
 
 interface ProjectPageProps {
   params: Promise<{ slug: string }>;
@@ -136,13 +140,16 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
             ))}
           </dl>
 
-          <div className="min-w-0 space-y-12 lg:col-span-8">
+          <div data-stamped="" className="min-w-0 space-y-12 lg:col-span-8">
             {sections.map((section) => (
               <section key={section.title}>
                 <h2 className="mb-5 text-3xl">{section.title}</h2>
                 <MarkdownRenderer content={section.content} />
               </section>
             ))}
+            {FACTORY.has(project.category) && (
+              <Stamp text="Passed" note={[title, project.year].filter(Boolean).join(" · ")} />
+            )}
           </div>
         </div>
       </div>

@@ -46,7 +46,7 @@ export function keepRanges<T extends string | undefined>(text: T): T {
 }
 
 /** Projects with a film in public/videos: <slug>.mp4 and <slug>.jpg. */
-const FILMED = new Set(["celengan-genz", "website-tracking-progres-gym", "qc-inspection-system"]);
+const FILMED = new Set(["celengan-genz", "website-tracking-progres-gym", "qc-inspection-system", "cloudio"]);
 
 export function projectVideo(slug: string): { src: string; poster: string } | null {
   return FILMED.has(slug) ? { src: `/videos/${slug}.mp4`, poster: `/videos/${slug}.jpg` } : null;
@@ -68,12 +68,18 @@ export interface ContactProfile {
   resumeUrl?: string | null;
 }
 
+/** Browsers ignore the download attribute for files on another host; Supabase takes a parameter instead. */
+export function downloadUrl(url: string, fileName: string): string {
+  if (!/^https:\/\/[^/]+\.supabase\.co\/storage\//.test(url)) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}download=${encodeURIComponent(fileName)}`;
+}
+
 /** Every way to reach the owner besides email, skipping empty ones. */
 export function contactChannels(profile: ContactProfile): { label: string; text: string; href: string }[] {
   return [
     { label: "WhatsApp", text: profile.phone ?? "", href: whatsappUrl(profile.phone) ?? "" },
     { label: "LinkedIn", text: displayUrl(profile.linkedin ?? ""), href: profile.linkedin ?? "" },
     { label: "GitHub", text: displayUrl(profile.github ?? ""), href: profile.github ?? "" },
-    { label: "CV", text: "Open PDF", href: profile.resumeUrl ?? "" },
+    { label: "CV", text: "Read or download", href: profile.resumeUrl ? "/cv" : "" },
   ].filter((channel) => channel.href);
 }

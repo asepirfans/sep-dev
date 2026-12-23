@@ -296,6 +296,7 @@ export function IdCard({ name, role, qr }: IdCardProps) {
     };
 
     const resize = new ResizeObserver(() => {
+      if (!root.clientWidth) return; // the router hides pages that were left
       measure();
       if (dropped || reduced) hang();
       else lift();

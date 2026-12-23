@@ -8,6 +8,7 @@ const NAV_LINKS = [
   { name: "Projects", href: "/projects" },
   { name: "About", href: "/about" },
   { name: "Contact", href: "/contact" },
+  { name: "CV", href: "/cv" },
 ];
 
 interface HeaderProps {
@@ -31,7 +32,7 @@ export function Header({ name, role, resumeUrl }: HeaderProps) {
         </Link>
 
         <nav aria-label="Main" className="flex w-full items-center justify-between sm:w-auto sm:gap-8">
-          {NAV_LINKS.map((link) => {
+          {NAV_LINKS.filter((link) => link.href !== "/cv" || resumeUrl).map((link) => {
             const isActive = link.href === `/${segment ?? ""}`;
             return (
               <Link
@@ -46,16 +47,6 @@ export function Header({ name, role, resumeUrl }: HeaderProps) {
               </Link>
             );
           })}
-          {resumeUrl && (
-            <a
-              href={resumeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="py-3 underline-offset-[6px] hover:underline"
-            >
-              CV
-            </a>
-          )}
         </nav>
       </div>
     </header>

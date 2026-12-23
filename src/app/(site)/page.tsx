@@ -22,8 +22,8 @@ export default async function HomePage() {
             {profile.name}
           </h1>
           <div className="mt-8 flex flex-col items-start gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <p className="max-w-[44ch] text-lg leading-snug sm:text-xl">
-              I build systems that run, check and measure factory lines.
+            <p className="max-w-[64ch] text-lg leading-snug text-balance sm:text-xl">
+              I program PLCs, train vision AI, wire up IoT and build web apps.
             </p>
             <Link href="/contact" className="btn btn-solid pointer-events-auto shrink-0 text-base">
               Contact me

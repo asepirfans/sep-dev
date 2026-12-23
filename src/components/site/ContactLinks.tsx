@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { contactChannels, type ContactProfile } from "@/lib/utils/site";
 
 /** Email address followed by the other channels. Colours are inherited. */
@@ -15,9 +16,13 @@ export function ContactLinks({ profile }: { profile: ContactProfile }) {
           <div key={channel.label}>
             <dt className="text-sm opacity-80">{channel.label}</dt>
             <dd className="mt-1">
-              <a href={channel.href} target="_blank" rel="noopener noreferrer" className="link">
+              <Link
+                href={channel.href}
+                {...(channel.href.startsWith("/") ? {} : { target: "_blank", rel: "noopener noreferrer" })}
+                className="link"
+              >
                 {channel.text}
-              </a>
+              </Link>
             </dd>
           </div>
         ))}

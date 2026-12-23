@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DotName } from "@/components/site/DotName";
 import { contactChannels, type ContactProfile } from "@/lib/utils/site";
@@ -28,10 +29,9 @@ export function Footer({ profile }: FooterProps) {
             <ul className="self-end border-b border-white/25">
               {contactChannels(profile).map((channel) => (
                 <li key={channel.label} className="border-t border-white/25">
-                  <a
+                  <Link
                     href={channel.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    {...(channel.href.startsWith("/") ? {} : { target: "_blank", rel: "noopener noreferrer" })}
                     className="footer-link flex items-center gap-4 py-4"
                   >
                     <span className="text-xl font-semibold">{channel.label}</span>
@@ -39,7 +39,7 @@ export function Footer({ profile }: FooterProps) {
                     <svg viewBox="0 0 24 24" className="size-5 shrink-0" aria-hidden="true">
                       <path d="M7 17 17 7M8 7h9v9" fill="none" stroke="currentColor" strokeWidth="2" />
                     </svg>
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>

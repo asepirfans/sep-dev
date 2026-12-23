@@ -5,7 +5,7 @@ import { ProjectListWithFilter } from "@/components/site/ProjectListWithFilter";
 export const metadata: Metadata = {
   title: "Projects",
   description:
-    "Projects by Asep Irfan Setiawan in PLC automation, vision inspection, industrial IoT and factory software.",
+    "Projects by Asep Irfan Setiawan in PLC automation, vision inspection, industrial IoT and web apps.",
 };
 
 export const revalidate = 3600;

@@ -14,11 +14,35 @@ type Dots = [number, number, number, number][];
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 const smooth = (value: number) => value * value * (3 - 2 * value);
 
+/** Where a broken chip splits, top to bottom, in half chip widths. */
+const CRACK = [[0.3, -40], [0.3, -1.4], [-0.05, -0.75], [0.22, -0.35], [-0.2, 0.15], [0.12, 0.5], [-0.28, 1.4], [-0.28, 40]];
+
 /** Paints a chip from above, or the circuit board traces that run off its pins. */
-function paintChip(pen: CanvasRenderingContext2D, x: number, y: number, size: number, traces: boolean) {
+function paintChip(pen: CanvasRenderingContext2D, x: number, y: number, size: number, traces: boolean, crack = 0) {
+  if (crack) {
+    // Both halves of the broken chip, pushed apart along a jagged line
+    for (const side of [-1, 1]) {
+      pen.save();
+      pen.setTransform(size, 0, 0, size, x + side * crack * size, y + side * crack * 0.7 * size);
+      pen.rotate(side * crack * 0.5);
+      pen.beginPath();
+      CRACK.forEach(([cx, cy]) => pen.lineTo(cx, cy));
+      pen.lineTo(side * 40, 40);
+      pen.lineTo(side * 40, -40);
+      pen.clip();
+      paintParts(pen, traces);
+      pen.restore();
+    }
+  } else {
+    pen.setTransform(size, 0, 0, size, x, y);
+    paintParts(pen, traces);
+  }
+  pen.resetTransform();
+}
+
+/** Coordinates are in half chip widths, measured from the centre. */
+function paintParts(pen: CanvasRenderingContext2D, traces: boolean) {
   const grey = (value: number) => `rgb(${value},${value},${value})`;
-  // Coordinates below are in half chip widths, measured from the centre
-  pen.setTransform(size, 0, 0, size, x, y);
   const pins = 8;
   const pinAt = (index: number) => (index - (pins - 1) / 2) * PIN_PITCH;
 
@@ -75,19 +99,20 @@ function paintChip(pen: CanvasRenderingContext2D, x: number, y: number, size: nu
     pen.arc(-0.74, -0.74, 0.08, 0, Math.PI * 2);
     pen.fill();
   }
-  pen.resetTransform();
 }
 
 interface HeroDotsProps {
   /** Square picture on black, shown when the visitor is still; brighter means bigger dots. */
-  portrait: string;
+  portrait?: string;
+  /** Draws the chip split in two, with power that comes and goes. */
+  broken?: boolean;
 }
 
 /**
  * A computer chip drawn in halftone dots, filling its positioned parent above
  * the <h1>. When nothing moves for a moment the dots fly into the portrait.
  */
-export function HeroDots({ portrait }: HeroDotsProps) {
+export function HeroDots({ portrait, broken = false }: HeroDotsProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -124,6 +149,7 @@ export function HeroDots({ portrait }: HeroDotsProps) {
     };
 
     const layout = () => {
+      if (!heading.offsetParent) return; // the router hides pages that were left
       width = parent.clientWidth;
       height = parent.clientHeight;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -144,8 +170,8 @@ export function HeroDots({ portrait }: HeroDotsProps) {
       const size = Math.max(1, Math.floor((Math.min(room * 0.36, width * 0.29) / cell) * PIN_PITCH)) / PIN_PITCH;
       const centerX = Math.round((width * (large ? 0.6 : 0.5)) / cell);
       const centerY = Math.round((ceiling + room * 0.5) / cell);
-      const body = sample(columns, rows, (pen) => paintChip(pen, centerX, centerY, size, false));
-      const lines = sample(columns, rows, (pen) => paintChip(pen, centerX, centerY, size, true));
+      const body = sample(columns, rows, (pen) => paintChip(pen, centerX, centerY, size, false, broken ? 0.13 : 0));
+      const lines = sample(columns, rows, (pen) => paintChip(pen, centerX, centerY, size, true, broken ? 0.13 : 0));
       chip = [];
       for (let i = 0; i < columns * rows; i++) {
         const x = ((i % columns) + 0.5) * cell;
@@ -230,6 +256,8 @@ export function HeroDots({ portrait }: HeroDotsProps) {
         else if (!idle && showsFace && now - changedAt > 600) morph(false, now);
       }
       const intro = reduced ? 1 : clamp((now - started) / INTRO_MS);
+      // Power on the right side fails for a moment now and then
+      const flicker = Math.sin(now * 0.0031) + Math.sin(now * 0.0173) > 0.55 ? 1 : 0.25;
       pointer.strength += ((pointer.active ? 1 : 0) - pointer.strength) * 0.1;
 
       context.clearRect(0, 0, width, height);
@@ -243,6 +271,7 @@ export function HeroDots({ portrait }: HeroDotsProps) {
         let [x, y, radius] = dot;
         // Light travels outwards along the traces
         if (dot[3] >= 0) radius *= reduced ? 0.8 : 0.6 + 0.8 * Math.pow(0.5 + 0.5 * Math.sin(dot[3] * 1.8 - now * 0.0024), 4);
+        if (broken && !reduced && x > width * 0.6 && dot[3] >= 0) radius *= flicker;
         if (intro < 1) radius *= smooth(clamp(intro * 1.7 - (x / width) * 0.7));
         if (pointer.strength > 0.01) {
           const dx = x - pointer.x;
@@ -302,7 +331,7 @@ export function HeroDots({ portrait }: HeroDotsProps) {
       seen.observe(canvas);
     });
     const picture = new Image();
-    picture.src = portrait;
+    if (portrait) picture.src = portrait;
     // Without the picture the chip simply stays
     picture.decode().then(() => {
       if (cancelled) return;
@@ -327,7 +356,7 @@ export function HeroDots({ portrait }: HeroDotsProps) {
       window.removeEventListener("pointerdown", active);
       parent.removeEventListener("pointerleave", onLeave);
     };
-  }, [portrait]);
+  }, [portrait, broken]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" />;
 }
