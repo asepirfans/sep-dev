@@ -2,8 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-const IDLE_MS = 3500; // stillness before the chip turns into words
-const PHRASE_MS = 6000; // how long each phrase stays
+const IDLE_MS = 3500; // stillness before the chip turns into the portrait
 const MORPH_MS = 1500;
 const INTRO_MS = 1400;
 const REACH = 140; // px around the pointer that reacts
@@ -80,17 +79,16 @@ function paintChip(pen: CanvasRenderingContext2D, x: number, y: number, size: nu
 }
 
 interface HeroDotsProps {
-  /** Shown in turn when the visitor is still; "\n" starts a new line. */
-  phrases: string[];
+  /** Square picture on black, shown when the visitor is still; brighter means bigger dots. */
+  portrait: string;
 }
 
 /**
  * A computer chip drawn in halftone dots, filling its positioned parent above
- * the <h1>. When nothing moves for a moment the dots fly into a phrase.
+ * the <h1>. When nothing moves for a moment the dots fly into the portrait.
  */
-export function HeroDots({ phrases }: HeroDotsProps) {
+export function HeroDots({ portrait }: HeroDotsProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const phraseKey = phrases.join("|");
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -98,18 +96,17 @@ export function HeroDots({ phrases }: HeroDotsProps) {
     const heading = parent.querySelector("h1")!;
     const context = canvas.getContext("2d")!;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const texts = phraseKey.split("|");
 
     let width = 0;
     let height = 0;
     let chip: Dots = [];
-    let words: Dots[] = [];
+    let face: Dots = []; // empty until the photo has loaded
+    let photo: HTMLImageElement | null = null;
     // Every dot travels from "from" to "to"; both have the same length
     let from: Dots = [];
     let to: Dots = [];
     let morphStart = -Infinity;
-    let showing = -1; // -1 = chip, otherwise the phrase number
-    let nextPhrase = 0;
+    let showsFace = false;
     let changedAt = 0;
     let lastActive = performance.now();
     let started = 0;
@@ -164,39 +161,36 @@ export function HeroDots({ phrases }: HeroDotsProps) {
         }
       }
 
-      // Phrases, lined up with the heading below them
-      const family = getComputedStyle(canvas).fontFamily;
       const left = heading.getBoundingClientRect().left - parent.getBoundingClientRect().left;
-      const dot = large ? 5 : 3.2;
-      const wide = Math.floor((width - left * 2) / dot);
-      const tall = Math.floor((room - 24) / dot);
-      words = texts.map((text) => {
-        const parts = text.split("\n");
-        const pixels = sample(wide, tall, (pen) => {
-          pen.font = `700 100px ${family}`;
-          const widest = Math.max(...parts.map((part) => pen.measureText(part).width));
-          const fontSize = Math.min((wide / widest) * 100, tall / (parts.length * 0.98));
-          pen.font = `700 ${fontSize}px ${family}`;
-          const top = (tall - fontSize * 0.98 * parts.length) / 2;
-          parts.forEach((part, index) => pen.fillText(part, 0, top + fontSize * (0.8 + index * 0.98)));
+
+      // Portrait, in finer dots and standing on the heading
+      face = [];
+      if (photo) {
+        const picture = photo;
+        const grain = large ? 4 : 3;
+        const side = Math.floor(Math.min(room, width - left * 2) / grain);
+        const pixels = sample(side, side, (pen) => {
+          pen.imageSmoothingQuality = "high";
+          pen.drawImage(picture, 0, 0, side, side);
         });
-        const dots: Dots = [];
-        for (let i = 0; i < wide * tall; i++) {
-          const ink = pixels[i * 4 + 3] / 255;
-          if (ink < 0.2) continue;
-          dots.push([left + ((i % wide) + 0.5) * dot, ceiling + 6 + (Math.floor(i / wide) + 0.5) * dot, ink * dot * 0.5, -1]);
+        const startX = centerX * cell - (side * grain) / 2;
+        const startY = floor - side * grain;
+        for (let i = 0; i < side * side; i++) {
+          const row = Math.floor(i / side);
+          const fade = clamp((side - row) / (side * 0.16));
+          const radius = Math.pow(pixels[i * 4] / 255, 0.7) * grain * 0.52 * fade;
+          if (radius > 0.2) face.push([startX + ((i % side) + 0.5) * grain, startY + (row + 0.5) * grain, radius, -1]);
         }
-        return dots;
-      });
+      }
 
       // Neighbours stay neighbours in flight when both ends are in reading order
-      [chip, ...words].forEach((set) => set.sort((a, b) => a[0] - b[0] || a[1] - b[1]));
-      const total = Math.max(chip.length, ...words.map((set) => set.length));
+      [chip, face].forEach((set) => set.sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+      const total = Math.max(chip.length, face.length);
       const spread = (set: Dots): Dots =>
         Array.from({ length: set.length ? total : 0 }, (_, i) => set[Math.floor((i * set.length) / total)]);
       chip = spread(chip);
-      words = words.map(spread);
-      from = to = showing < 0 ? chip : words[showing];
+      face = spread(face);
+      from = to = showsFace ? face : chip;
       morphStart = -Infinity;
     };
 
@@ -218,13 +212,13 @@ export function HeroDots({ phrases }: HeroDotsProps) {
       ];
     };
 
-    const morph = (target: number, now: number) => {
-      const goal = target < 0 ? chip : words[target];
+    const morph = (toFace: boolean, now: number) => {
+      const goal = toFace ? face : chip;
       if (!goal.length || !to.length) return;
       from = to.map((_, index) => place(index, now));
       to = goal;
       morphStart = now;
-      showing = target;
+      showsFace = toFace;
       changedAt = now;
     };
 
@@ -232,12 +226,8 @@ export function HeroDots({ phrases }: HeroDotsProps) {
       started ||= now;
       if (!reduced) {
         const idle = now - lastActive > IDLE_MS && now - started > INTRO_MS + 1500;
-        if (idle && (showing < 0 || (texts.length > 1 && now - changedAt > PHRASE_MS))) {
-          morph(nextPhrase, now);
-          nextPhrase = (nextPhrase + 1) % texts.length;
-        } else if (!idle && showing >= 0 && now - changedAt > 600) {
-          morph(-1, now);
-        }
+        if (idle && !showsFace) morph(true, now);
+        else if (!idle && showsFace && now - changedAt > 600) morph(false, now);
       }
       const intro = reduced ? 1 : clamp((now - started) / INTRO_MS);
       pointer.strength += ((pointer.active ? 1 : 0) - pointer.strength) * 0.1;
@@ -311,6 +301,14 @@ export function HeroDots({ phrases }: HeroDotsProps) {
       resize.observe(parent);
       seen.observe(canvas);
     });
+    const picture = new Image();
+    picture.src = portrait;
+    // Without the picture the chip simply stays
+    picture.decode().then(() => {
+      if (cancelled) return;
+      photo = picture;
+      if (width) layout();
+    }, () => {});
     window.addEventListener("pointermove", onMove);
     window.addEventListener("scroll", active, { passive: true });
     window.addEventListener("keydown", active);
@@ -327,7 +325,7 @@ export function HeroDots({ phrases }: HeroDotsProps) {
       window.removeEventListener("pointerdown", active);
       parent.removeEventListener("pointerleave", onLeave);
     };
-  }, [phraseKey]);
+  }, [portrait]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" />;
 }

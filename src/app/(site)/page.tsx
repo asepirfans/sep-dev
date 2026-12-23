@@ -6,13 +6,6 @@ import { ProjectStage } from "@/components/site/ProjectStage";
 
 export const revalidate = 3600;
 
-/** Spelled out in dots when the visitor holds still, in this order. */
-const HERO_PHRASES = [
-  "You stopped.\nMachines don’t.",
-  "Still doing it\nby hand?",
-  "Bring the idea.\nI’ll wire it up.",
-];
-
 export default async function HomePage() {
   const [projects, profile, experiences] = await Promise.all([
     getFeaturedProjects(),
@@ -23,7 +16,7 @@ export default async function HomePage() {
   return (
     <>
       <section className="relative flex min-h-svh flex-col justify-end overflow-hidden bg-ink text-white">
-        <HeroDots phrases={HERO_PHRASES} />
+        <HeroDots portrait="/portrait.webp" />
         <div className="wrap pointer-events-none relative pt-[34svh] pb-10 sm:pb-14">
           <h1 className="intro-rise text-[clamp(3.5rem,10.2vw,11rem)] leading-[0.86] tracking-[-0.06em] sm:whitespace-nowrap">
             {profile.name}
