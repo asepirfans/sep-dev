@@ -476,7 +476,7 @@
 }
 
 .lit span {
-  opacity: clamp(0.16, (var(--pass, 1) * 1.25 + 0.12) * var(--words) - var(--word), 1);
+  opacity: clamp(0.16, (var(--lit, var(--pass, 1)) * 1.25 + 0.12) * var(--words) - var(--word), 1);
 }
 
 .scene {
@@ -566,6 +566,154 @@
 
 .opening {
   clip-path: inset(calc((1 - var(--in, 1)) * 12%) calc((1 - var(--in, 1)) * 22%) round 1rem);
+}
+
+/* On phones and tablets the card first fills the screen. Scrolling then winds the strap
+   up: IdCard takes --up from 0 to 1 while the name and the text move in. */
+@media (max-width: 1023px) and (min-height: 480px) {
+  .badge-scene {
+    height: 300svh;
+    --card-width: min(62vw, 35svh, 22rem);
+    --lit: max(0, (var(--pass, 1) - 0.32) * 1.5);
+  }
+
+  .badge-name {
+    position: absolute;
+    top: 6.25rem;
+    max-width: min-content;
+    opacity: calc(var(--up, 1) * 2 - 1);
+    translate: calc((1 - var(--up, 1)) * -4rem) 0;
+  }
+
+  /* Its first lines show at the bottom of the screen from the start */
+  .badge-text {
+    transform: translateY(calc((1 - var(--up, 1)) * (100% - 4rem)));
+  }
+
+}
+
+@media (max-width: 1023px) and (min-height: 480px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .badge-scene {
+    --up: 0;
+  }
+}
+
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+  .badge-scene {
+    height: auto;
+  }
+}
+
+/* Phones held sideways: text on the left, a small card on the right */
+@media (max-width: 1023px) and (max-height: 479px) {
+  .badge-scene {
+    --card-width: 9rem;
+    --card-font: 0.62rem;
+  }
+
+  .badge-scene .badge-name {
+    margin-bottom: 1rem;
+    font-size: 1.25rem;
+  }
+
+  .badge-text {
+    max-width: 58%;
+  }
+}
+
+/* ID card on a strap. IdCard sets the transforms and the strap's path. */
+.id-strap {
+  stroke: #232323;
+  stroke-width: 22;
+  stroke-linejoin: round;
+}
+
+.id-strap-front {
+  stroke: #363636;
+}
+
+.id-strap-text {
+  fill: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: pre;
+}
+
+.id-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--card-width, clamp(12.5rem, 34svh, 17rem));
+  aspect-ratio: 5 / 8;
+  padding-top: 1.75rem;
+  font-size: var(--card-font, clamp(0.9rem, 2.2svh, 1.1rem));
+  text-align: left;
+  transform-origin: 50% 0;
+  perspective: 1100px;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+  /* Sideways moves pull the card; up and down still scrolls the page */
+  touch-action: pan-y;
+}
+
+.id-card:active {
+  cursor: grabbing;
+}
+
+.id-ring {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 50%;
+  width: 1.5rem;
+  height: 3.125rem;
+  margin-left: -0.75rem;
+  filter: drop-shadow(1px 2px 1px rgb(0 0 0 / 0.35));
+}
+
+.id-turn,
+.id-sides {
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.id-sides {
+  position: relative;
+  transition: transform 700ms cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+.id-sides[data-flipped="true"] {
+  transform: rotateY(180deg);
+}
+
+.id-side {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 1rem 1.1rem;
+  border-radius: 1rem;
+  background-color: #fff;
+  /* The edge of the plastic */
+  box-shadow: 0 3px 0 #a8a8a8;
+  color: var(--color-ink);
+  backface-visibility: hidden;
+}
+
+.id-back {
+  transform: rotateY(180deg);
+}
+
+/* The punched hole the clip goes through */
+.id-slot {
+  flex: none;
+  width: 3.25rem;
+  height: 0.7rem;
+  margin: 0 auto 0.75rem;
+  border-radius: 999px;
+  background-color: var(--color-ink);
 }
 
 .footer-link {

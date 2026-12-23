@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { getSiteProfile, getAllTechnologies, getSiteExperiences } from "@/lib/queries/projects";
+import { qrShape } from "@/lib/utils/qr";
+import { whatsappUrl } from "@/lib/utils/site";
+import { IdCard } from "@/components/site/IdCard";
 import { LitText } from "@/components/site/LitText";
 import { ScrollMotion } from "@/components/site/ScrollMotion";
 
@@ -38,19 +41,24 @@ export default async function AboutPage() {
 
   return (
     <ScrollMotion>
-      <section data-motion="pin" className="pinned bg-ink text-white">
-        <div className="wrap sticky top-0 flex h-svh flex-col justify-between pt-24 pb-10">
-          <h1 className="intro-rise text-2xl sm:text-3xl">{profile.name}</h1>
-          <LitText
-            text={profile.bio}
-            className="max-w-[32ch] text-[clamp(2rem,min(6vw,10.5svh),7rem)] leading-[1.02] font-bold tracking-[-0.045em]"
-          />
-          <div className="min-h-12">
-            {profile.resumeUrl && (
-              <a href={profile.resumeUrl} target="_blank" rel="noopener noreferrer" className="btn btn-solid">
-                Open CV
-              </a>
-            )}
+      <section data-motion="pin" className="pinned badge-scene bg-ink text-white">
+        <div className="wrap sticky top-0 flex h-svh flex-col justify-end overflow-x-clip pb-6 lg:justify-between lg:pt-24 lg:pb-10">
+          <h1 data-beside-card="" className="badge-name intro-rise text-[min(6.2vw,2.75rem)] leading-none lg:text-3xl">{profile.name}</h1>
+          <div data-below-card="" className="badge-text flex flex-col gap-6 lg:contents">
+            <LitText
+              text={profile.bio}
+              className="max-w-[32ch] text-[min(8.2vw,4.7svh)] leading-[1.04] font-bold tracking-[-0.045em] lg:max-w-[62%] lg:text-[clamp(2rem,min(4.4vw,8.5svh),5.5rem)] lg:leading-[1.02]"
+            />
+            <div className="min-h-12">
+              {profile.resumeUrl && (
+                <a href={profile.resumeUrl} target="_blank" rel="noopener noreferrer" className="btn btn-solid">
+                  Open CV
+                </a>
+              )}
+            </div>
+          </div>
+          <div className="pointer-events-none absolute inset-0 z-10">
+            <IdCard name={profile.name} role={profile.title} qr={qrShape(whatsappUrl(profile.phone) ?? "https://asepirfans.web.id/contact")} />
           </div>
         </div>
       </section>
