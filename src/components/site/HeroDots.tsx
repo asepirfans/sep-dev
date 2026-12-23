@@ -307,7 +307,9 @@ export function HeroDots({ portrait }: HeroDotsProps) {
     picture.decode().then(() => {
       if (cancelled) return;
       photo = picture;
-      if (width) layout();
+      if (!width) return;
+      layout();
+      wake(); // laying out clears the canvas
     }, () => {});
     window.addEventListener("pointermove", onMove);
     window.addEventListener("scroll", active, { passive: true });
